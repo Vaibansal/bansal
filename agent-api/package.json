@@ -1,8 +1,0 @@
-{
-  "name": "bansal-ask-agent",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "@anthropic-ai/sdk": "latest"
-  }
-}
