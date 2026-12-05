@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order intake agent, a working demo | Vaibhav Bansal</title>
+<meta name="description" content="An order email goes in. A checked record comes out, or a question goes back. A working demo with made-up data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1011; --panel: #141516; --raise: #1a1b1d; --line: #27282b; --line-2: #35373b;
+    --text: #ece9e2; --soft: #b6b2a9; --dim: #85827b; --amber: #e8a75b; --green: #8fd3a0; --red: #ff8e7a;
+    --sans: Inter, system-ui, sans-serif; --display: "Space Grotesk", Inter, sans-serif; --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+  a { color: inherit; text-decoration: none; }
+  nav { border-bottom: 1px solid var(--line); position: sticky; top: 0; background: rgba(15,16,17,.86); backdrop-filter: blur(10px); z-index: 5; }
+  nav .wrap { display: flex; justify-content: space-between; align-items: center; height: 60px; }
+  .mono { font: 500 11px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+  nav .brand::before { content: ""; display: inline-block; width: 8px; height: 8px; background: var(--amber); margin-right: 10px; }
+  nav a.back { color: var(--dim); } nav a.back:hover { color: var(--text); }
+  header { padding: 40px 0 28px; }
+  .eyebrow { color: var(--dim); margin-bottom: 12px; }
+  h1 { font: 600 clamp(36px, 4.6vw, 60px)/1.05 var(--display); letter-spacing: -.035em; margin: 0; }
+  h1 i { font-style: normal; color: var(--amber); }
+  .lede { color: var(--soft); font-size: 16px; max-width: 78ch; margin: 12px 0 0; }
+  .col .body.inbox { display: flex; flex-direction: column; }
+
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); margin-bottom: 28px; }
+  .step { padding: 14px 18px; border-left: 1px solid var(--line); position: relative; }
+  .step:first-child { border-left: 0; }
+  .step .mono { color: var(--dim); }
+  .step b { display: block; font: 500 15px var(--display); margin-top: 4px; }
+  .step::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: transparent; transition: background .25s; }
+  .step.done::after { background: var(--green); } .step.stop::after { background: var(--red); } .step.wait::after { background: var(--amber); }
+
+  .picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .picker button { font: 500 13px var(--sans); background: transparent; color: var(--soft); border: 1px solid var(--line-2); padding: 9px 14px; cursor: pointer; }
+  .picker button:hover { color: var(--text); border-color: var(--dim); }
+  .picker button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .picker button:focus-visible, .act:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+  .grid { display: grid; grid-template-columns: 1.05fr 1fr 1.05fr; border: 1px solid var(--line); background: var(--panel); }
+  .col { border-left: 1px solid var(--line); min-width: 0; display: flex; flex-direction: column; }
+  .col:first-child { border-left: 0; }
+  .bar { display: flex; justify-content: space-between; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--line); color: var(--dim); }
+  .body { padding: 18px; flex: 1; }
+  textarea { width: 100%; min-height: 330px; flex: 1; resize: none; background: transparent; color: var(--soft); border: 0; padding: 0; font: 13px/1.8 var(--mono); outline: none; }
+  textarea:not([readonly]):focus { color: var(--text); }
+  dl { margin: 0; }
+  .row { display: grid; grid-template-columns: 104px 1fr; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  dt { color: var(--dim); font: 11px/2 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  dd.none { color: var(--red); font-family: var(--mono); font-size: 13px; }
+  .note { color: var(--dim); font-size: 12.5px; margin: 14px 0 0; }
+  .verdict { font: 600 30px/1.15 var(--display); letter-spacing: -.02em; margin: 0 0 2px; }
+  .verdict.READY { color: var(--green); } .verdict.BLOCKED { color: var(--red); } .verdict.SECOND { color: var(--amber); }
+  .why { color: var(--soft); margin: 0 0 12px; font-size: 14px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .checks li { display: grid; grid-template-columns: 20px 1fr; padding: 8px 0; border-bottom: 1px solid var(--line); animation: in .28s ease both; }
+  .checks li::before { content: "\2713"; color: var(--green); font-family: var(--mono); }
+  .checks li.bad::before { content: "\2715"; color: var(--red); }
+  .checks small { grid-column: 2; color: var(--dim); font-size: 12.5px; }
+  .checks li.bad small { color: var(--red); }
+  @keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .checks li { animation: none; } }
+  .act { font: 600 14px var(--sans); border: 1px solid var(--amber); background: var(--amber); color: #17120b; padding: 11px 18px; cursor: pointer; }
+  .act:disabled { background: transparent; color: var(--dim); border-color: var(--line-2); cursor: not-allowed; }
+  .act.ghost { background: transparent; color: var(--text); border-color: var(--line-2); margin-top: 14px; }
+  .foot { padding: 14px 18px; border-top: 1px solid var(--line); }
+  .foot .act { width: 100%; }
+  [hidden] { display: none !important; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .box { border: 1px solid var(--line); background: var(--panel); min-width: 0; }
+  pre { margin: 0; white-space: pre-wrap; font: 13px/1.75 var(--mono); color: var(--soft); }
+  .log li { font: 12.5px/1.9 var(--mono); color: var(--soft); }
+  .log li:first-child { color: var(--text); }
+
+  section.proof { padding: 80px 0 0; }
+  h2 { font: 600 34px/1.15 var(--display); letter-spacing: -.025em; margin: 0 0 10px; }
+  .tests { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; margin-top: 22px; border-top: 1px solid var(--line); }
+  .tests li { padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--soft); }
+  .tests li::before { content: "PASS"; font: 500 11px var(--mono); color: var(--green); margin-right: 14px; }
+  .tests li.bad::before { content: "FAIL"; color: var(--red); }
+
+  .cta { margin: 88px 0 0; border-top: 1px solid var(--line); padding: 72px 0 88px; }
+  .cta p { color: var(--soft); max-width: 56ch; font-size: 17px; margin: 0 0 28px; }
+  .cta .links { display: flex; gap: 12px; flex-wrap: wrap; }
+  .cta a.act.ghost { margin: 0; }
+  .cta p.small { color: var(--dim); font-size: 12.5px; margin: 26px 0 0; }
+
+  @media (max-width: 920px) {
+    .grid, .two, .tests, .flow { grid-template-columns: 1fr; }
+    .col, .step { border-left: 0; border-top: 1px solid var(--line); }
+    .wrap { padding: 0 18px; }
+  }
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="mono brand" href="https://www.bansalbuilds.com/">Vaibhav Bansal</a>
+  <a class="mono back" href="https://www.bansalbuilds.com/">&larr; Portfolio</a>
+</div></nav>
+
+<div class="wrap">
+  <header>
+    <div class="mono eyebrow">Working demo &middot; order intake agent</div>
+    <h1>Order in. Checked record out<i>.</i></h1>
+    <p class="lede">AI reads the email. Rules in code decide whether a record may be created. A person approves. If something is wrong, you get a question back instead of a bad record. Pick an order and watch.</p>
+  </header>
+
+  <div class="flow" aria-hidden="true">
+    <div class="step" id="s1"><span class="mono">01</span><b>Email arrives</b></div>
+    <div class="step" id="s2"><span class="mono">02</span><b>AI proposes fields</b></div>
+    <div class="step" id="s3"><span class="mono">03</span><b>Rules decide</b></div>
+    <div class="step" id="s4"><span class="mono">04</span><b>A person approves</b></div>
+  </div>
+
+  <div class="picker" id="samples" role="group" aria-label="Choose an order email"></div>
+
+  <main class="grid">
+    <section class="col">
+      <div class="bar mono"><span>Inbox</span><span>Received 7 Dec</span></div>
+      <div class="body inbox">
+        <textarea id="email" aria-label="Order email" readonly></textarea>
+        <button class="act ghost" id="live" hidden>Read my edited email with AI</button>
+        <p class="note" id="msg">Made-up companies and orders.</p>
+      </div>
+    </section>
+    <section class="col">
+      <div class="bar mono"><span>Fields proposed</span><span>Not yet trusted</span></div>
+      <div class="body">
+        <dl id="fields"></dl>
+        <p class="note" id="source"></p>
+      </div>
+    </section>
+    <section class="col">
+      <div class="bar mono"><span>Readiness gate</span><span>Plain code</span></div>
+      <div class="body" aria-live="polite">
+        <div id="status"></div>
+        <ul class="checks" id="checks"></ul>
+      </div>
+      <div class="foot"><button class="act" id="create" disabled>Approve and create record</button></div>
+    </section>
+  </main>
+
+  <div class="two">
+    <div class="box">
+      <div class="bar mono"><span>Reply to the sender</span><span>A person sends it</span></div>
+      <div class="body" id="reply"></div>
+    </div>
+    <div class="box">
+      <div class="bar mono"><span>Audit trail</span><span>This visit only</span></div>
+      <div class="body"><ul class="log" id="audit"></ul></div>
+    </div>
+  </div>
+
+  <section class="proof">
+    <h2 id="testhead">Rule tests</h2>
+    <p class="note">These run in your browser each time the page loads. Every build I hand over comes with a test set like this.</p>
+    <ul class="tests" id="tests"></ul>
+  </section>
+
+  <section class="cta">
+    <h2>Have a step like this in your business?</h2>
+    <p>Quotes, bookings, support requests, onboarding forms. I build a working version for your workflow in about two weeks, and you pay the second half only after you see it run on your own data.</p>
+    <div class="links">
+      <a class="act" href="mailto:vaibhavbansal2812@gmail.com?subject=A%20workflow%20I%20want%20built">Email me the workflow</a>
+      <a class="act ghost" href="https://www.bansalbuilds.com/">See other builds</a>
+    </div>
+    <p class="small">This demo has no database or email connection. All data is invented.</p>
+  </section>
+</div>
+
+<script type="module">
+import { checkRecord, draftReply, recordKey } from './gate.js';
+import { SAMPLES, RECEIVED } from './samples.js';
+import { runCases } from './cases.js';
+
+const API = /localhost|127\.0\.0\.1|vercel\.app$/.test(location.hostname) ? '/api/extract' : 'https://order-intake-demo-gamma.vercel.app/api/extract';
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
+const created = new Set();
+const audit = [];
+let current = null;
+
+function log(what) {
+  audit.unshift(`${new Date().toLocaleTimeString()}  ${what}`);
+  $('audit').replaceChildren(...audit.slice(0, 6).map((a) => el('li', a)));
+}
+
+function flow(a, b, c, d) { [a, b, c, d].forEach((state, i) => { $(`s${i + 1}`).className = `step ${state}`; }); }
+
+const HEADLINE = {
+  READY: ['Ready to create', 'Every rule passed. It still waits for a person.'],
+  BLOCKED: ['Blocked', 'Nothing is created. The sender gets a question.'],
+  'SECOND APPROVAL': ['Needs a second approval', 'The order is above the limit.'],
+};
+
+function show(record, email, source) {
+  const result = checkRecord(record, email, { receivedDate: RECEIVED, existingKeys: created });
+  current = { record, email, source, result };
+  const items = (record.items || []).map((i) => `${i.quantity ?? '?'} × ${i.description} @ ${i.unit_price ?? '?'}`).join(', ');
+  const rows = [['Company', record.customer_company], ['Contact', record.contact_email], ['PO', record.po_number],
+    ['Deliver by', record.delivery_date], ['Address', record.delivery_address], ['Items', items], ['Total', record.stated_total]];
+  $('fields').replaceChildren(...rows.map(([k, v]) => {
+    const empty = v === null || v === undefined || v === '';
+    const row = el('div', undefined, 'row');
+    row.append(el('dt', k), el('dd', empty ? 'not stated' : String(v), empty ? 'none' : ''));
+    return row;
+  }));
+  $('source').textContent = source;
+  const [title, why] = HEADLINE[result.status];
+  $('status').replaceChildren(el('p', title, `verdict ${result.status.split(' ')[0]}`), el('p', why, 'why'));
+  $('checks').replaceChildren(...result.checks.map((c, n) => {
+    const li = el('li', undefined, c.ok ? '' : 'bad');
+    li.style.animationDelay = `${n * 70}ms`;
+    li.append(el('span', c.name), el('small', c.detail));
+    return li;
+  }));
+  const reply = draftReply(record, result);
+  $('reply').replaceChildren(reply ? el('pre', reply) : el('p', 'Nothing to ask. The order is complete.', 'why'));
+  const blocked = result.status === 'BLOCKED';
+  $('create').disabled = blocked;
+  $('create').textContent = blocked ? 'Cannot create' : result.status === 'SECOND APPROVAL' ? 'Give second approval and create' : 'Approve and create record';
+  flow('done', 'done', blocked ? 'stop' : 'done', blocked ? '' : 'wait');
+}
+
+function clearResult(text) {
+  current = null;
+  for (const id of ['fields', 'status', 'checks', 'reply']) $(id).replaceChildren();
+  $('source').textContent = text;
+  $('create').disabled = true;
+  flow('done', 'wait', '', '');
+}
+
+function pick(sample, button) {
+  for (const b of $('samples').children) b.setAttribute('aria-pressed', String(b === button));
+  $('email').value = sample.email;
+  show(sample.prepared, sample.email, 'Example fields written in advance, not a live AI call. The rules run live.');
+  log(`${sample.title.slice(3)}: ${current.result.status.toLowerCase()}`);
+}
+
+SAMPLES.forEach((s) => {
+  const b = el('button', s.title.slice(3));
+  b.type = 'button';
+  b.addEventListener('click', () => pick(s, b));
+  $('samples').append(b);
+});
+
+$('email').addEventListener('input', () => clearResult('The email changed. Read it again before anything can be created.'));
+
+$('live').addEventListener('click', async () => {
+  const email = $('email').value;
+  clearResult('Reading...');
+  $('live').disabled = true;
+  try {
+    const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, receivedDate: RECEIVED }) });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error);
+    if ($('email').value !== email) return clearResult('The email changed while it was being read. Read it again.');
+    show(body.record, email, `Read live by ${body.model}.`);
+    log(`Live read: ${current.result.status.toLowerCase()}`);
+  } catch (err) {
+    clearResult(err.message || 'Could not read it. Nothing was created.');
+  } finally {
+    $('live').disabled = false;
+  }
+});
+
+$('create').addEventListener('click', () => {
+  if (!current) return;
+  const again = checkRecord(current.record, current.email, { receivedDate: RECEIVED, existingKeys: created });
+  if (again.status !== 'BLOCKED') {
+    created.add(recordKey(current.record));
+    log(`Approved by you. Created PO ${current.record.po_number}, total ${again.total}`);
+    $('create').disabled = true;
+    $('create').textContent = 'Record created';
+    flow('done', 'done', 'done', 'done');
+  } else {
+    show(current.record, current.email, current.source);
+  }
+});
+
+const tests = runCases();
+$('testhead').textContent = `${tests.filter((t) => t.pass).length} of ${tests.length} rule tests pass`;
+$('tests').replaceChildren(...tests.map((t) => el('li', t.name, t.pass ? '' : 'bad')));
+
+$('samples').firstElementChild.click();
+
+// The live-reading button appears only when the server says it is switched on.
+fetch(API).then((r) => r.json()).then((s) => {
+  if (!s.live) return;
+  $('live').hidden = false;
+  $('email').readOnly = false;
+  $('msg').textContent = 'You can edit the email. Do not paste real or confidential data: live reading sends it to an AI model.';
+}).catch(() => {});
+</script>
+</body>
+</html>
